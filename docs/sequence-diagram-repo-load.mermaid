@@ -1,0 +1,65 @@
+sequenceDiagram
+    actor User
+    participant LP as LandingPage
+    participant RI as RepoInput
+    participant AppStore as useAppStore (Zustand)
+    participant GH as GitHubService
+    participant Cache as CacheService
+    participant FT as FileTree
+    participant AI as AIService
+
+    User->>RI: 输入 "facebook/react" 并点击 "探索"
+    RI->>RI: 解析输入 → owner="facebook", repo="react"
+    RI->>RI: 检查 localStorage 是否有 Token
+    
+    alt Token 缺失
+        RI->>LP: 触发提示 "请配置 API Keys"
+        LP->>User: 轻提示 + 滚动到 ConfigPanel
+    else Token 存在
+        RI->>GH: validateRepo("facebook", "react")
+        GH->>GitHub API: GET /repos/facebook/react
+        GitHub API-->>GH: 200 { default_branch: "main", ... }
+        GH-->>RI: RepoMeta { fullName, branch, ... }
+        
+        RI->>Cache: getRepoMeta("facebook/react")
+        alt 有缓存
+            Cache-->>RI: RepoMeta
+            RI->>Cache: getTree("facebook/react")
+            Cache-->>RI: TreeNode[]
+            RI->>AppStore: setTreeData(cachedNodes)
+        end
+        
+        RI->>AppStore: setRepo("facebook/react")
+        RI->>LP: navigate("/explore?repo=facebook/react&branch=main")
+    end
+
+    Note over FT: ExplorePage 加载完成
+
+    FT->>AppStore: 读取 currentRepo, treeData
+    FT->>Cache: getTree("facebook/react")
+    
+    alt 缓存命中
+        Cache-->>FT: TreeNode[]（含描述）
+        FT->>AppStore: setTreeData(nodes)
+    else 首次加载
+        FT->>GH: fetchTree("facebook", "react", "main", signal)
+        Note over GH: 广度优先，并发 5，AbortController
+        
+        loop 每批节点到达
+            GH-->>FT: yield TreeNode[]
+            FT->>AppStore: setTreeData(accumulatedNodes)
+            FT->>AppStore: setProgress({ current, total })
+        end
+        
+        FT->>Cache: saveTree("facebook/react", fullTree)
+        
+        par 自动生成根目录描述
+            FT->>AI: describePath("/", [子节点名列表])
+            AI-->>FT: "React 核心库，包含..."
+            FT->>Cache: saveDescription({ ... })
+            FT->>AppStore: updateTreeNode("/", { description })
+        end
+    end
+    
+    FT-->>User: 文件树渲染完成
+    FT->>AppStore: setProgress(null)

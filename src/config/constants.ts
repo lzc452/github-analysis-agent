@@ -1,0 +1,14 @@
+export const GITHUB_API_BASE = 'https://api.github.com';
+export const MAX_CONCURRENT_REQUESTS = 5;
+export const AI_TIMEOUT_MS = 30000;
+export const AI_DEBOUNCE_MS = 3000;
+export const MAX_TOKEN_LIMIT = 3000;
+export const CACHE_EXPIRY_DAYS = 30;
+export const REPO_CACHE_SIZE_MB = 50;
+export const MAX_FILE_SIZE_BYTES = 1048576; // 1MB
+export const DB_NAME = 'codewhisper-v1';
+export const DB_VERSION = 1;
+export const DEFAULT_AI_BASE_URL = 'https://api.openai.com/v1';
+export const DEFAULT_AI_MODEL = 'gpt-3.5-turbo';
+export const DEFAULT_PANEL_RATIO = [25, 50, 25];
+export const JUMP_LINK_REGEX = /[`\u2018]?(\S+\.\w+#L\d+)[`\u2019]?/g;

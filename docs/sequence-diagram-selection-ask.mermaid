@@ -1,0 +1,35 @@
+sequenceDiagram
+    actor User
+    participant Monaco as Monaco Editor
+    participant FAB as FloatActionButton
+    participant AppStore as useAppStore
+    participant CP as ChatPanel
+    participant EC as EditorController
+
+    User->>Monaco: 用鼠标选中一段代码
+    Monaco->>Monaco: onDidChangeCursorSelection 触发
+    
+    Note over EC: 通过 useMonacoSelection hook 监听
+    EC->>EC: 检测 isSelection（非空且非拖动）
+    EC->>FAB: show(position: { x, y })
+    
+    FAB-->>User: 在选中区域附近显示浮动按钮 "向 AI 提问"
+    
+    User->>FAB: 点击按钮
+    FAB->>EC: getSelection()
+    EC-->>FAB: "function App() { ... }"
+    
+    FAB->>AppStore: 读取 activeFile
+    AppStore-->>FAB: "src/App.js"
+    
+    FAB->>FAB: 构建提问文本
+    Note over FAB: "请解释以下代码：\n```文件路径: src/App.js\n{selectedText}```"
+    
+    FAB->>AppStore: addMessage({ role: "user", content: 提问文本 })
+    FAB->>CP: 触发 AI 发送
+    FAB->>FAB: hide() 隐藏浮动按钮
+    
+    CP->>CP: 开始 AI 请求（接对话流程）
+    CP-->>User: AI 回答开始流式输出
+    
+    CP->>CP: focus() 聊天输入框

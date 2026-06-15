@@ -1,0 +1,70 @@
+sequenceDiagram
+    actor User
+    participant CP as ChatPanel
+    participant AppStore as useAppStore
+    participant AIS as AIService
+    participant MM as MemoryManager
+    participant Cache as CacheService
+    participant EC as EditorController
+    participant AI_API as OpenAI API
+
+    User->>CP: 输入问题 "项目入口在哪？"
+    CP->>CP: 去抖检查（3秒内相同问题不重复发送）
+    CP->>AppStore: addMessage({ role: "user", content: "项目入口在哪？" })
+    CP->>AppStore: setAiResponding(true)
+
+    CP->>MM: getContextForQuery("项目入口", symbols)
+    
+    MM->>Cache: 获取当前仓库符号表 (SymbolInfo[])
+    Cache-->>MM: SymbolInfo[]
+    MM->>MM: 检索相关符号（关键词匹配 "入口", "main", "index"）
+    
+    MM->>MM: buildPrompt({
+    ...     repoName: "facebook/react",
+    ...     rootFiles: ["package.json", "src/", ...],
+    ...     question: "项目入口在哪？",
+    ...     relatedSymbols: [...相关函数/文件...]
+    ... })
+    MM-->>CP: 构建好的 Message[]（总 token < 3000）
+    
+    CP->>AIS: ask(messages, signal)
+    AIS->>AI_API: POST /v1/chat/completions (stream: true)
+    
+    Note over AI_API, AIS: SSE 流式响应开始
+    
+    loop 每个 data chunk
+        AI_API-->>AIS: data: {"choices":[{"delta":{"content":"在 "}}]}
+        AIS-->>CP: yield "在 "
+        CP->>AppStore: appendToLastMessage("在 ")
+        
+        AI_API-->>AIS: data: {"choices":[{"delta":{"content":"`src/index.js#L1`"}}]}
+        AIS-->>CP: yield "`src/index.js#L1`"
+        CP->>AppStore: appendToLastMessage("`src/index.js#L1`")
+        CP->>CP: linkParser.extractLinks("`src/index.js#L1`")
+        CP->>AppStore: 更新 lastMessage.links
+        
+        AI_API-->>AIS: data: {"choices":[{"delta":{"content":" 中..."}}]}
+        AIS-->>CP: yield " 中..."
+        CP->>AppStore: appendToLastMessage(" 中...")
+    end
+    
+    AI_API-->>AIS: data: [DONE]
+    AIS-->>CP: 流结束
+    CP->>AppStore: setAiResponding(false)
+    
+    MM->>MM: addMessage(assistantMessage) 写入 IndexedDB
+    MM->>MM: truncateHistory() 截断历史（保留最新 N 条）
+    
+    User->>CP: 点击跳转链接 "src/index.js#L1"
+    CP->>EC: jumpToFile("src/index.js", 1)
+    EC->>AppStore: setActiveFile("src/index.js")
+    
+    alt 文件未加载
+        EC->>AppStore: 等待文件加载完成
+        AppStore-->>EC: 文件已加载
+    end
+    
+    EC->>Monaco: setPosition({ lineNumber: 1 })
+    EC->>Monaco: highlightLine(1)
+    EC->>Monaco: revealPosition(1)
+    Monaco-->>User: 跳转并高亮

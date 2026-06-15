@@ -1,0 +1,214 @@
+classDiagram
+    %% ===== 数据模型 =====
+    class RepoMeta {
+        +string repoId
+        +string fullName
+        +string branch
+        +string defaultBranch
+        +string lastAccessed
+        +string lastUpdated
+    }
+
+    class TreeNode {
+        +string id
+        +string name
+        +string path
+        +string type  "blob" | "tree"
+        +string~?~ sha
+        +number~?~ size
+        +string~?~ url
+        +TreeNode[] children
+        +string~?~ description  "AI 生成的语义描述"
+        +boolean loaded
+        +boolean loading
+    }
+
+    class FileContent {
+        +string repoId
+        +string filePath
+        +string content
+        +string sha
+        +SymbolInfo[]~?~ symbols
+    }
+
+    class SymbolInfo {
+        +string name
+        +string kind  "function" | "class" | "method" | "variable"
+        +number startLine
+        +number endLine
+        +string~?~ filePath
+    }
+
+    class Description {
+        +string repoId
+        +string path
+        +string description
+        +string generatedAt
+    }
+
+    class Message {
+        +string id
+        +string role  "user" | "assistant" | "system"
+        +string content
+        +JumpLink[]~?~ links
+        +number~?~ timestamp
+    }
+
+    class JumpLink {
+        +string filePath
+        +number line
+        +string fullText
+    }
+
+    class ChatSession {
+        +string sessionId
+        +string repoId
+        +Message[] messages
+        +string createdAt
+        +string~?~ updatedAt
+    }
+
+    class UserSettings {
+        +string~?~ githubToken
+        +string~?~ openaiKey
+        +string~?~ apiBaseUrl
+        +string~?~ model
+        +string~?~ panelRatio  "三栏比例 JSON 字符串"
+    }
+
+    %% ===== 服务接口 =====
+    class GitHubService {
+        +constructor(token: string)
+        +validateRepo(owner: string, repo: string) Promise~RepoMeta~
+        +fetchTree(owner: string, repo: string, branch: string, signal: AbortSignal) AsyncGenerator~TreeNode[]
+        +fetchDir(owner: string, repo: string, path: string, branch: string, signal: AbortSignal) Promise~TreeNode[]
+        +fetchFile(owner: string, repo: string, path: string, branch: string) Promise~string~
+        +fetchFileMeta(owner: string, repo: string, path: string, branch: string) Promise~TreeNode~
+    }
+
+    class CacheService {
+        +saveRepoMeta(meta: RepoMeta) Promise~void~
+        +getRepoMeta(repoId: string) Promise~RepoMeta~|~null~
+        +saveTree(repoId: string, nodes: TreeNode[]) Promise~void~
+        +getTree(repoId: string) Promise~TreeNode[]~|~null~
+        +saveFile(content: FileContent) Promise~void~
+        +getFile(repoId: string, path: string) Promise~FileContent~|~null~
+        +saveDescription(desc: Description) Promise~void~
+        +getDescription(repoId: string, path: string) Promise~Description~|~null~
+        +saveChatSession(session: ChatSession) Promise~void~
+        +getChatSession(sessionId: string) Promise~ChatSession~|~null~
+        +getChatSessions(repoId: string) Promise~ChatSession[]~
+        +getSetting(key: string) Promise~any~
+        +setSetting(key: string, value: any) Promise~void~
+        +clearRepo(repoId: string) Promise~void~
+    }
+
+    class ParserService {
+        +initialize() Promise~void~
+        +parseFile(filePath: string, content: string) Promise~SymbolInfo[]~
+        +isLanguageSupported(filePath: string) boolean
+        +getSupportedLanguages() string[]
+    }
+
+    class AIService {
+        +constructor(config: AIConfig)
+        +ask(messages: Message[], signal: AbortSignal) AsyncGenerator~string~
+        +describePath(repoPath: string, childrenNames: string[]) Promise~string~
+        -buildPrompt(context: PromptContext) Message[]
+        +validateKey() Promise~boolean~
+    }
+
+    class MemoryManager {
+        +constructor(repoId: string, cacheService: CacheService)
+        +addMessage(msg: Message) Promise~void~
+        +getRecentMessages(count: number) Message[]
+        +getContextForQuery(query: string, symbols: SymbolInfo[]) Promise~string~
+        +updateRepoState(state: RepoState) Promise~void~
+        +getRepoState() Promise~RepoState~|~null~
+        -truncateHistory() void
+    }
+
+    class EditorController {
+        +setEditor(editor: monaco.editor.IStandaloneCodeEditor) void
+        +jumpToFile(filePath: string, line: number) Promise~void~
+        +highlightLine(line: number) void
+        +getSelection() string~|~null
+        +onSelectionChanged(callback: (text: string) => void) void
+        +revealPosition(line: number) void
+    }
+
+    %% ===== 状态类型 =====
+    class AppState {
+        <<Zustand Store>>
+        +string~?~ currentRepo
+        +TreeNode[] treeData
+        +string[] openFiles
+        +string~?~ activeFile
+        +Message[] chatMessages
+        +string~?~ currentSessionId
+        +boolean isLoading
+        +boolean isAiResponding
+        +ProgressInfo~?~ progress
+        +string~?~ error
+        +actions: AppActions
+    }
+
+    class AppActions {
+        <<Interfaces>>
+        +setRepo(repo: string) void
+        +setTreeData(nodes: TreeNode[]) void
+        +updateTreeNode(path: string, update: Partial~TreeNode~) void
+        +openFile(path: string) void
+        +setActiveFile(path: string~|~null) void
+        +addMessage(msg: Message) void
+        +appendToLastMessage(chunk: string) void
+        +setLoading(v: boolean) void
+        +setProgress(p: ProgressInfo~|~null) void
+        +setError(e: string~|~null) void
+        +setAiResponding(v: boolean) void
+        +reset() void
+    }
+
+    class ProgressInfo {
+        +number current
+        +number total
+        +string~?~ message
+    }
+
+    class AIConfig {
+        +string apiKey
+        +string~?~ baseUrl
+        +string~?~ model
+    }
+
+    class PromptContext {
+        +string repoName
+        +string~?~ repoDescription
+        +string[] rootFiles
+        +string question
+        +string~?~ selectedCode
+        +string~?~ selectedFilePath
+        +string~?~ relatedSymbols
+    }
+
+    class RepoState {
+        +string repoId
+        +string~?~ activeFile
+        +number~?~ cursorLine
+        +string[] openFiles
+        +string~?~ scrollPosition
+    }
+
+    %% ===== 关系 =====
+    TreeNode "1" --> "0..*" TreeNode : children
+    FileContent "1" --> "0..*" SymbolInfo : symbols
+    ChatSession "1" --> "0..*" Message : messages
+    Message "1" --> "0..*" JumpLink : links
+    MemoryManager --> CacheService : uses
+    MemoryManager --> AIService : uses
+    AIService --> AIConfig : configuredBy
+    MemoryManager --> PromptContext : builds
+    AppState ..> AppActions : contains
+    AppState --> TreeNode : treeData
+    AppState --> Message : chatMessages
+    AppState --> ProgressInfo : progress

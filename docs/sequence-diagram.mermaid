@@ -1,0 +1,83 @@
+sequenceDiagram
+    %% CodeWhisper 完整程序调用流程
+    %% 包含三个关键流程：仓库加载、AI对话、选中提问
+
+    participant User as User
+    participant LP as LandingPage
+    participant RI as RepoInput
+    participant EP as ExplorePage
+    participant FT as FileTree
+    participant CP as ChatPanel
+    participant FAB as FloatActionButton
+    participant Monaco as Monaco Editor
+    participant Store as Zustand Store
+    participant GH as GitHubService
+    participant Cache as CacheService
+    participant AIS as AIService
+    participant MM as MemoryManager
+    participant EC as EditorController
+    participant AI_API as OpenAI API
+    
+    %% ==================== 流程 1：仓库加载 ====================
+    rect rgb(200, 230, 255)
+        Note over User,AI_API: 流程 1：仓库加载
+        User->>RI: 输入 "facebook/react" 点击探索
+        RI->>RI: 解析 owner/repo + 校验 Token
+        RI->>GH: validateRepo("facebook", "react")
+        GH-->>RI: RepoMeta
+        RI->>Store: setRepo("facebook/react")
+        RI->>LP: navigate to /explore
+        
+        EP->>Cache: getTree("facebook/react")
+        alt 缓存未命中
+            EP->>GH: fetchTree(并发5, AbortController)
+            loop 每批节点
+                GH-->>EP: yield TreeNode[]
+                EP->>Store: setTreeData + setProgress
+            end
+            EP->>Cache: saveTree()
+        end
+        
+        par 生成根目录描述
+            EP->>AIS: describePath("/", children)
+            AIS-->>EP: description
+            EP->>Store: updateTreeNode(description)
+        end
+    end
+
+    %% ==================== 流程 2：AI 对话 ====================
+    rect rgb(230, 255, 200)
+        Note over User,AI_API: 流程 2：AI 对话
+        User->>CP: "项目入口在哪？"
+        CP->>MM: getContextForQuery()
+        MM->>Cache: 获取符号表
+        MM-->>CP: 构建好的 Message[] (<3000 token)
+        CP->>AIS: ask(messages, signal)
+        AIS->>AI_API: POST SSE stream
+        loop 每个 chunk
+            AI_API-->>AIS: delta content
+            AIS-->>CP: yield text
+            CP->>Store: appendToLastMessage(chunk)
+            CP->>CP: linkParser.extractLinks()
+        end
+        AIS-->>CP: [DONE]
+        
+        User->>CP: 点击 "src/index.js#L1"
+        CP->>EC: jumpToFile("src/index.js", 1)
+        EC->>Monaco: setPosition + highlight + reveal
+    end
+
+    %% ==================== 流程 3：选中提问 ====================
+    rect rgb(255, 230, 200)
+        Note over User,AI_API: 流程 3：选中代码提问
+        User->>Monaco: 选中代码段
+        Monaco->>EC: onDidChangeCursorSelection
+        EC->>FAB: show(position)
+        User->>FAB: 点击 "向 AI 提问"
+        FAB->>EC: getSelection()
+        FAB->>Store: 读取 activeFile
+        FAB->>FAB: 构建提问文本
+        FAB->>Store: addMessage({ role: "user" })
+        FAB->>CP: 触发 AI 请求
+        CP->>AIS: ask(...) → 接流程2
+    end
