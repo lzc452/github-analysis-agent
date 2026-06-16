@@ -64,6 +64,7 @@ export interface ChatSession {
   messages: Message[];
   createdAt: string;
   updatedAt?: string;
+  summary?: string; // 历史对话摘要（渐进式压缩）
 }
 
 export interface UserSettings {
@@ -124,6 +125,7 @@ export interface AppActions {
   openFile: (path: string) => void;
   setActiveFile: (path: string | null) => void;
   addMessage: (msg: Message) => void;
+  setChatMessages: (messages: Message[]) => void;
   appendToLastMessage: (chunk: string) => void;
   updateLastMessageLinks: (links: JumpLink[]) => void;
   setLoading: (v: boolean) => void;

@@ -12,15 +12,10 @@ interface ThreePanelLayoutProps {
 
 const STORAGE_KEY = 'panelRatio';
 
-export default function ThreePanelLayout({
-  leftPanel,
-  centerPanel,
-  rightPanel,
-}: ThreePanelLayoutProps) {
+export default function ThreePanelLayout({ leftPanel, centerPanel, rightPanel }: ThreePanelLayoutProps) {
   const [isMobile, setIsMobile] = useState(false);
   const [activeTab, setActiveTab] = useState('tree');
 
-  // Check window size
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 800);
     check();
@@ -28,15 +23,10 @@ export default function ThreePanelLayout({
     return () => window.removeEventListener('resize', check);
   }, []);
 
-  // Load saved ratios
   const [sizes, setSizes] = useState<number[]>(() => {
     const saved = getItem<string>(STORAGE_KEY);
     if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        return DEFAULT_PANEL_RATIO;
-      }
+      try { return JSON.parse(saved); } catch { return DEFAULT_PANEL_RATIO; }
     }
     return DEFAULT_PANEL_RATIO;
   });
@@ -53,15 +43,15 @@ export default function ThreePanelLayout({
 
   if (isMobile) {
     return (
-      <div className="h-full flex flex-col">
+      <div className="h-full flex flex-col landing-dark">
         <Tabs
           activeKey={activeTab}
           onChange={setActiveTab}
           className="flex-1 flex flex-col [&_.ant-tabs-content]:flex-1 [&_.ant-tabs-content-holder]:flex-1"
           items={[
-            { key: 'tree', label: '文件树', children: <div className="h-full overflow-auto">{leftPanel}</div> },
-            { key: 'code', label: '代码', children: <div className="h-full overflow-auto">{centerPanel}</div> },
-            { key: 'chat', label: '对话', children: <div className="h-full overflow-auto">{rightPanel}</div> },
+            { key: 'tree', label: '文件树', children: <div className="h-full overflow-auto bg-zinc-900">{leftPanel}</div> },
+            { key: 'code', label: '代码', children: <div className="h-full overflow-auto bg-zinc-950">{centerPanel}</div> },
+            { key: 'chat', label: '对话', children: <div className="h-full overflow-auto bg-zinc-900">{rightPanel}</div> },
           ]}
         />
       </div>
@@ -71,21 +61,21 @@ export default function ThreePanelLayout({
   return (
     <PanelGroup direction="horizontal" onLayout={handleResize}>
       <Panel defaultSize={sizes[0]} minSize={20}>
-        <div className="h-full overflow-auto bg-white">{leftPanel}</div>
+        <div className="h-full overflow-auto bg-zinc-900">{leftPanel}</div>
       </Panel>
       <PanelResizeHandle
         onDoubleClick={handleDoubleClick}
-        className="w-1 bg-gray-200 hover:bg-blue-400 transition-colors cursor-col-resize"
+        className="w-px bg-zinc-800 hover:bg-violet-500/50 transition-colors cursor-col-resize"
       />
       <Panel defaultSize={sizes[1]} minSize={30}>
-        <div className="h-full overflow-hidden bg-white">{centerPanel}</div>
+        <div className="h-full overflow-hidden bg-zinc-950">{centerPanel}</div>
       </Panel>
       <PanelResizeHandle
         onDoubleClick={handleDoubleClick}
-        className="w-1 bg-gray-200 hover:bg-blue-400 transition-colors cursor-col-resize"
+        className="w-px bg-zinc-800 hover:bg-violet-500/50 transition-colors cursor-col-resize"
       />
       <Panel defaultSize={sizes[2]} minSize={25}>
-        <div className="h-full overflow-hidden bg-white">{rightPanel}</div>
+        <div className="h-full overflow-hidden bg-zinc-900">{rightPanel}</div>
       </Panel>
     </PanelGroup>
   );

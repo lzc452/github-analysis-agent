@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { useAppStore } from '@/stores/useAppStore';
 import { GitHubService } from '@/services/GitHubService';
 import { CacheService } from '@/services/CacheService';
+import { AIService } from '@/services/AIService';
 import { getItem } from '@/utils/storage';
 import type { TreeNode, ProgressInfo } from '@/types';
 
@@ -10,6 +11,58 @@ interface UseGitHubTreeResult {
   progress: ProgressInfo | null;
   loadTree: () => Promise<void>;
   cancelLoading: () => void;
+}
+
+/**
+ * Background: generate AI semantic descriptions for root-level directories.
+ * Runs sequentially after tree load; each description is saved to IndexedDB
+ * and the corresponding tree node is updated in the Zustand store.
+ */
+async function generateDescriptions(
+  repoId: string,
+  openaiKey: string,
+  cache: CacheService,
+) {
+  const aiService = new AIService({ apiKey: openaiKey });
+  const { treeData, updateTreeNode } = useAppStore.getState();
+
+  for (const node of treeData) {
+    if (node.type !== 'tree' || node.description) continue;
+
+    // Check cache
+    const cached = await cache.getDescription(repoId, node.path);
+    if (cached) {
+      updateTreeNode(node.path, { description: cached.description });
+      continue;
+    }
+
+    // Build child name list from loaded children (may be empty on fresh load)
+    const currentState = useAppStore.getState();
+    const currentNode = findNodeByPath(currentState.treeData, node.path);
+    const childNames = currentNode?.children?.map((c) => c.name) || [node.name];
+
+    const desc = await aiService.describePath(node.path, childNames);
+    if (desc) {
+      await cache.saveDescription({
+        repoId,
+        path: node.path,
+        description: desc,
+        generatedAt: new Date().toISOString(),
+      });
+      updateTreeNode(node.path, { description: desc });
+    }
+  }
+}
+
+function findNodeByPath(nodes: TreeNode[], path: string): TreeNode | null {
+  for (const n of nodes) {
+    if (n.path === path) return n;
+    if (n.children) {
+      const found = findNodeByPath(n.children, path);
+      if (found) return found;
+    }
+  }
+  return null;
 }
 
 export function useGitHubTree(
@@ -47,15 +100,21 @@ export function useGitHubTree(
 
     const gh = new GitHubService(token);
     const cache = new CacheService();
+    const repoId = `${owner}/${repo}`;
     const allNodes: TreeNode[] = [];
 
     try {
       // Check cache first
-      const cached = await cache.getTree(`${owner}/${repo}`);
+      const cached = await cache.getTree(repoId);
       if (cached && cached.length > 0) {
         setTreeData(cached.filter((n) => !n.path.includes('/')));
         setLoading(false);
         setGlobalLoading(false);
+        // Trigger descriptions in background (don't await)
+        const openaiKey = getItem<string>('openaiKey');
+        if (openaiKey) {
+          generateDescriptions(repoId, openaiKey, cache).catch(() => {});
+        }
         return;
       }
 
@@ -81,8 +140,14 @@ export function useGitHubTree(
       }
 
       // Save to cache
-      await cache.saveTree(`${owner}/${repo}`, allNodes);
+      await cache.saveTree(repoId, allNodes);
       setProgress(null);
+
+      // Trigger descriptions in background (don't await)
+      const openaiKey = getItem<string>('openaiKey');
+      if (openaiKey) {
+        generateDescriptions(repoId, openaiKey, cache).catch(() => {});
+      }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return;

@@ -15,7 +15,6 @@ vi.mock('@/services/GitHubService', () => ({
   GitHubService: vi.fn(),
 }));
 
-// We'll test RepoInput by importing and rendering it
 import RepoInput from '@/components/landing/RepoInput';
 
 describe('RepoInput', () => {
@@ -26,8 +25,8 @@ describe('RepoInput', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByPlaceholderText(/仓库地址/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '探 索' })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/facebook\/react/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /探索/ })).toBeInTheDocument();
   });
 
   it('输入框应为空初始状态', () => {
@@ -37,7 +36,7 @@ describe('RepoInput', () => {
       </MemoryRouter>
     );
 
-    const input = screen.getByPlaceholderText(/仓库地址/) as HTMLInputElement;
+    const input = screen.getByPlaceholderText(/facebook\/react/) as HTMLInputElement;
     expect(input.value).toBe('');
   });
 });

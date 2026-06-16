@@ -161,6 +161,54 @@ export class AIService {
     }
   }
 
+  /** 生成对话摘要（非流式） */
+  async summarizeMessages(
+    existingSummary: string | null,
+    messages: Message[]
+  ): Promise<string> {
+    // 每条消息截取前 500 字，避免摘要请求本身过大
+    const conversationText = messages
+      .map(
+        (m) =>
+          `${m.role === 'user' ? '用户' : 'AI'}: ${m.content.substring(0, 500)}`
+      )
+      .join('\n');
+
+    const prompt = existingSummary
+      ? `已有摘要：${existingSummary}\n\n新增对话：\n${conversationText}\n\n请合并更新摘要，保留关键结论和用户偏好，300字以内。`
+      : `请为以下对话生成一段摘要，保留关键结论、用户关注点和已解决的问题，300字以内：\n${conversationText}`;
+
+    try {
+      const url = `${this.config.baseUrl}/chat/completions`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.config.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: this.config.model,
+          messages: [
+            {
+              role: 'system',
+              content: '你是一个对话摘要助手，负责压缩代码分析对话的历史记录。',
+            },
+            { role: 'user', content: prompt },
+          ],
+          stream: false,
+          max_tokens: 500,
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+
+      if (!response.ok) return existingSummary || '';
+      const data = await response.json();
+      return data.choices?.[0]?.message?.content || existingSummary || '';
+    } catch {
+      return existingSummary || '';
+    }
+  }
+
   /** 构建 Prompt 上下文 */
   buildPrompt(context: PromptContext): Message[] {
     const systemMsg: Message = {

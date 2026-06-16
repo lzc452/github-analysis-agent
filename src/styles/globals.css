@@ -9,6 +9,14 @@
   --color-text: #1f1f1f;
   --color-text-secondary: #8c8c8c;
   --color-border: #d9d9d9;
+
+  /* Landing page dark theme tokens */
+  --landing-bg: #09090b;
+  --landing-surface: #18181b;
+  --landing-border: rgba(255, 255, 255, 0.08);
+  --landing-border-hover: rgba(255, 255, 255, 0.16);
+  --accent-from: #7c3aed;
+  --accent-to: #3b82f6;
 }
 
 * {
@@ -20,10 +28,72 @@
 html, body, #root {
   height: 100%;
   width: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
     'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
   background-color: var(--color-bg);
   color: var(--color-text);
+}
+
+/* Gradient text utility */
+.gradient-text {
+  background: linear-gradient(135deg, var(--accent-from), var(--accent-to));
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Landing dark scope - prevents dark styles from leaking into explore page */
+.landing-dark {
+  background-color: var(--landing-bg);
+  color: #fafafa;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.landing-dark .landing-surface {
+  background-color: var(--landing-surface);
+  border: 1px solid var(--landing-border);
+  border-radius: 12px;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.landing-dark .landing-surface:hover {
+  border-color: var(--landing-border-hover);
+  box-shadow: 0 0 20px rgba(124, 58, 237, 0.06);
+}
+
+/* Gradient border effect for featured cards */
+.gradient-border {
+  position: relative;
+  background: var(--landing-surface);
+  border-radius: 12px;
+}
+
+.gradient-border::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  padding: 1px;
+  background: linear-gradient(135deg, var(--accent-from), var(--accent-to));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.4;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.gradient-border:hover::before {
+  opacity: 0.8;
+}
+
+/* Subtle grid background for hero */
+.hero-grid-bg {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 60px 60px;
 }
 
 /* Scrollbar styling */
@@ -37,13 +107,126 @@ html, body, #root {
   border-radius: 3px;
 }
 
+.landing-dark ::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
 ::-webkit-scrollbar-track {
   background-color: transparent;
 }
 
-/* Ant Design Tree overrides for dark-themed file tree */
-.ant-tree-node-content-wrapper {
+/* Ant Design dark overrides — scoped to .landing-dark */
+
+/* Tree */
+.landing-dark .ant-tree {
+  background: transparent;
+  color: #d4d4d8;
+}
+.landing-dark .ant-tree .ant-tree-node-content-wrapper {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.landing-dark .ant-tree .ant-tree-node-content-wrapper:hover {
+  background-color: rgba(63, 63, 70, 0.5);
+}
+.landing-dark .ant-tree .ant-tree-node-content-wrapper.ant-tree-node-selected {
+  background-color: rgba(124, 58, 237, 0.15);
+}
+.landing-dark .ant-tree .ant-tree-switcher {
+  color: #71717a;
+}
+.landing-dark .ant-tree .ant-tree-iconEle {
+  color: #a1a1aa;
+}
+
+/* Tabs */
+.landing-dark .ant-tabs {
+  color: #a1a1aa;
+}
+.landing-dark .ant-tabs .ant-tabs-nav {
+  background-color: #18181b;
+  border-bottom-color: #27272a;
+}
+.landing-dark .ant-tabs .ant-tabs-nav::before {
+  border-bottom-color: #27272a;
+}
+.landing-dark .ant-tabs .ant-tabs-tab {
+  color: #71717a;
+}
+.landing-dark .ant-tabs .ant-tabs-tab:hover {
+  color: #d4d4d8;
+}
+.landing-dark .ant-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: #a78bfa;
+}
+.landing-dark .ant-tabs .ant-tabs-ink-bar {
+  background: linear-gradient(135deg, var(--accent-from), var(--accent-to));
+}
+.landing-dark .ant-tabs .ant-tabs-content {
+  color: #d4d4d8;
+}
+
+/* Modal */
+.landing-dark .ant-modal-content {
+  background-color: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.landing-dark .ant-modal-header {
+  background-color: #18181b;
+  border-bottom-color: #27272a;
+}
+.landing-dark .ant-modal-title {
+  color: #e4e4e7;
+}
+.landing-dark .ant-modal-close {
+  color: #71717a;
+}
+.landing-dark .ant-modal-close:hover {
+  color: #d4d4d8;
+}
+.landing-dark .ant-modal-body {
+  color: #a1a1aa;
+}
+
+/* Spin */
+.landing-dark .ant-spin-dot-item {
+  background-color: var(--accent-from);
+}
+.landing-dark .ant-spin-text {
+  color: #71717a;
+}
+
+/* Progress */
+.landing-dark .ant-progress-bg {
+  background: linear-gradient(135deg, var(--accent-from), var(--accent-to));
+}
+.landing-dark .ant-progress-outer {
+  color: #71717a;
+}
+
+/* Empty */
+.landing-dark .ant-empty-description {
+  color: #71717a;
+}
+
+/* Tooltip */
+.landing-dark .ant-tooltip-inner {
+  background-color: #27272a;
+  color: #d4d4d8;
+}
+.landing-dark .ant-tooltip-arrow::before {
+  background-color: #27272a;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .gradient-text {
+    animation: none !important;
+  }
+  .animate-gradient-shift,
+  .animate-pulse-glow,
+  .animate-float {
+    animation: none !important;
+  }
 }

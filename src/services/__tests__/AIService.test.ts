@@ -11,8 +11,8 @@ describe('AIService', () => {
     it('应使用默认值填充未提供的配置', () => {
       const service = new AIService({ apiKey: 'sk-test' });
       // Access private config via cast - testing the constructor behavior
-      expect((service as any).config.baseUrl).toBe('https://api.openai.com/v1');
-      expect((service as any).config.model).toBe('gpt-3.5-turbo');
+      expect((service as any).config.baseUrl).toBe('https://api.deepseek.com/v1');
+      expect((service as any).config.model).toBe('deepseek-v4-flash');
     });
 
     it('应允许覆盖默认配置', () => {

@@ -163,7 +163,9 @@ export class GitHubService {
     const data = await this.apiGet<{ content: string; encoding: string }>(url);
 
     if (data.encoding === 'base64') {
-      return atob(data.content);
+      const binaryString = atob(data.content);
+      const bytes = Uint8Array.from(binaryString, (c) => c.charCodeAt(0));
+      return new TextDecoder('utf-8').decode(bytes);
     }
     return data.content;
   }

@@ -50,6 +50,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
       chatMessages: [...state.chatMessages, msg],
     })),
 
+  setChatMessages: (messages: Message[]) => set({ chatMessages: messages }),
+
   appendToLastMessage: (chunk: string) =>
     set((state) => {
       const messages = [...state.chatMessages];

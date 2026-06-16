@@ -1,5 +1,28 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+
+// Mock GSAP
+vi.mock('gsap', () => ({
+  default: {
+    registerPlugin: vi.fn(),
+    matchMedia: vi.fn(() => ({ add: vi.fn() })),
+    from: vi.fn(),
+  },
+  gsap: {
+    registerPlugin: vi.fn(),
+    matchMedia: vi.fn(() => ({ add: vi.fn() })),
+    from: vi.fn(),
+  },
+}));
+
+vi.mock('gsap/ScrollTrigger', () => ({
+  ScrollTrigger: {},
+}));
+
+vi.mock('@gsap/react', () => ({
+  useGSAP: vi.fn(),
+}));
+
 import FeaturesSection from '@/components/landing/FeaturesSection';
 
 describe('FeaturesSection', () => {
